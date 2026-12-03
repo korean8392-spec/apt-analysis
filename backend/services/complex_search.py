@@ -61,6 +61,10 @@ async def _enrich_candidate(c: dict) -> dict:
 
 _resolve_sigungu = dong_codes.resolve_sigungu
 
+# 단지 검색 한 번이 Render의 요청 제한(약 100초) 안에 끝나도록 매매/전월세 조회에 시간 예산을 둔다.
+TRADE_BUDGET_SEC = 45
+RENT_BUDGET_SEC = 25
+
 
 async def find_complex_candidates(sigungu_keyword: str, apt_name: str) -> dict:
     """사용자가 입력한 단지명과 이름이 비슷한 후보들을 반환한다(확인용, 실거래가 조회 전)."""
@@ -135,7 +139,13 @@ async def search_complex(
         basis_info = _parcel_basis_info(matched, jibun, parcel_recap)
         basis_info_error = None
 
-    trades_raw = await molit_trade.get_trades(sigungu_cd, months=36)
+    # 국토부 연결이 느리면 36개월 조회가 Render의 요청 제한(약 100초)을 넘겨 HTML 오류 화면이 나가므로,
+    # 시간 예산 안에 받은 달만으로 진행하고 못 받은 달은 결과에 표시한다(받은 달은 캐시에 남아 재조회 시 완성).
+    trades_raw, missing_trade_months, trade_error = await molit_trade.get_trades_partial(
+        sigungu_cd, months=36, budget_sec=TRADE_BUDGET_SEC
+    )
+    if not trades_raw and missing_trade_months:
+        raise trade_error or TimeoutError("국토부 실거래가 응답이 너무 늦어 조회하지 못했습니다.")
 
     # 실거래가의 아파트명 표기는 등록기관마다 달라(예: 검색어 "삼환로즈빌" vs 공식명
     # "고척삼환로즈빌") 부분 포함 매칭이 필요하지만, AptListService4에서 이미 정식
@@ -183,7 +193,9 @@ async def search_complex(
 
     valuations = valuation.build_valuation(matched_trades)
 
-    rents_raw = await molit_rent.get_rents(sigungu_cd, months=12)
+    rents_raw, missing_rent_months, _ = await molit_rent.get_rents_partial(
+        sigungu_cd, months=12, budget_sec=RENT_BUDGET_SEC
+    )
     matched_rents = [
         r for r in rents_raw
         if molit_apt_list.fuzzy_name_matches(target_norm, molit_apt_list.normalize_name(r["apt_name"]))
@@ -344,6 +356,8 @@ async def search_complex(
         "commercial_info": commercial_info,
         "valuations": valuations,
         "trade_sample_total": len(matched_trades),
+        "missing_months": missing_trade_months,
+        "missing_rent_months": missing_rent_months,
         "geocode": geocode_result,
         "geocode_query": geocode_query,
     }

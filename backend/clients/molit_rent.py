@@ -8,7 +8,7 @@ from datetime import date
 from xml.etree import ElementTree
 import httpx
 
-from clients.http_retry import get_with_retry, gather_months
+from clients.http_retry import get_with_retry, gather_months, gather_months_partial
 from config import MOLIT_SERVICE_KEY
 import db
 
@@ -108,3 +108,10 @@ def _last_n_months(n: int) -> list[str]:
 async def get_rents(lawd_cd: str, months: int = 12) -> list[dict]:
     """최근 N개월 전월세 실거래 내역을 가져온다. 전세가율은 최근 1년이면 충분해 기본값을 12개월로 둔다."""
     return await gather_months(_fetch_month, lawd_cd, _last_n_months(months))
+
+
+async def get_rents_partial(
+    lawd_cd: str, months: int = 12, budget_sec: float = 25
+) -> tuple[list[dict], list[str], Exception | None]:
+    """get_rents와 같지만 일부 달을 못 받아도 받은 만큼 돌려준다: (전월세 목록, 못 받은 달, 첫 오류)."""
+    return await gather_months_partial(_fetch_month, lawd_cd, _last_n_months(months), budget_sec)

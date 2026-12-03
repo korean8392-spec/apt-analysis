@@ -111,6 +111,8 @@ async def get_trades(lawd_cd: str, months: int = 36) -> list[dict]:
     return await gather_months(_fetch_month, lawd_cd, _last_n_months(months))
 
 
-async def get_trades_partial(lawd_cd: str, months: int = 13) -> tuple[list[dict], list[str], Exception | None]:
+async def get_trades_partial(
+    lawd_cd: str, months: int = 13, budget_sec: float = 60
+) -> tuple[list[dict], list[str], Exception | None]:
     """get_trades와 같지만 일부 달을 못 받아도 받은 만큼 돌려준다: (거래 목록, 못 받은 달, 첫 오류)."""
-    return await gather_months_partial(_fetch_month, lawd_cd, _last_n_months(months))
+    return await gather_months_partial(_fetch_month, lawd_cd, _last_n_months(months), budget_sec)

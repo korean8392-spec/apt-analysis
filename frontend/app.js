@@ -505,6 +505,20 @@ function renderResult(data) {
     warn.textContent = msg;
     grid.appendChild(warn);
   }
+  // 국토부 응답이 느려 일부 달을 못 받았으면, 적정가/전세가율이 그만큼 덜 정확할 수 있다고 알린다.
+  const missingTrade = data.missing_months || [];
+  const missingRent = data.missing_rent_months || [];
+  if (missingTrade.length || missingRent.length) {
+    const fmt = (list) => list.map((m) => `${m.slice(0, 4)}.${m.slice(4)}`).join(", ");
+    const parts = [];
+    if (missingTrade.length) parts.push(`매매 ${missingTrade.length}개월(${fmt(missingTrade)})`);
+    if (missingRent.length) parts.push(`전세 ${missingRent.length}개월(${fmt(missingRent)})`);
+    const warn = document.createElement("div");
+    warn.className = "banner warning";
+    warn.style.gridColumn = "1 / -1";
+    warn.textContent = `⚠️ 국토부 서버 응답이 느려 ${parts.join(", ")} 거래는 아직 받지 못했어요. 그 달의 거래가 빠져 있어 적정가·전세가율이 덜 정확할 수 있습니다. 잠시 뒤 다시 검색하면 받은 달은 저장돼서 더 빨리 완성돼요.`;
+    grid.appendChild(warn);
+  }
   if (data.parcel) {
     const note = document.createElement("div");
     note.className = "banner warning";
